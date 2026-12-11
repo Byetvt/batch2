@@ -20,57 +20,67 @@
     gpg_key_url: "https://www.idrix.fr/VeraCrypt/VeraCrypt_PGP_public_key.asc"
 
   tasks:
-    - name: Ensure temporary download directory exists
-      ansible.builtin.file:
-        path: "{{ download_dir }}"
-        state: directory
-        mode: '0755'
+    - name: VeraCrypt download, verification, and installation
+      block:
+        - name: Ensure temporary download directory exists
+          ansible.builtin.file:
+            path: "{{ download_dir }}"
+            state: directory
+            mode: '0755'
 
-    - name: Download VeraCrypt .deb package from SourceForge
-      ansible.builtin.get_url:
-        url: "{{ sourceforge_base_url }}/{{ deb_filename }}"
-        dest: "{{ download_dir }}/{{ deb_filename }}"
-        mode: '0644'
+        - name: Download VeraCrypt .deb package from SourceForge
+          ansible.builtin.get_url:
+            url: "{{ sourceforge_base_url }}/{{ deb_filename }}"
+            dest: "{{ download_dir }}/{{ deb_filename }}"
+            mode: '0644'
 
-    - name: Download VeraCrypt signature file (.sig) from SourceForge
-      ansible.builtin.get_url:
-        url: "{{ sourceforge_base_url }}/{{ sig_filename }}"
-        dest: "{{ download_dir }}/{{ sig_filename }}"
-        mode: '0644'
+        - name: Download VeraCrypt signature file (.sig) from SourceForge
+          ansible.builtin.get_url:
+            url: "{{ sourceforge_base_url }}/{{ sig_filename }}"
+            dest: "{{ download_dir }}/{{ sig_filename }}"
+            mode: '0644'
 
-    - name: Download official VeraCrypt GPG public key file directly
-      ansible.builtin.get_url:
-        url: "{{ gpg_key_url }}"
-        dest: "{{ download_dir }}/VeraCrypt_PGP_public_key.asc"
-        mode: '0644'
+        - name: Download official VeraCrypt GPG public key file directly
+          ansible.builtin.get_url:
+            url: "{{ gpg_key_url }}"
+            dest: "{{ download_dir }}/VeraCrypt_PGP_public_key.asc"
+            mode: '0644'
 
-    - name: Import VeraCrypt official GPG signing key locally
-      ansible.builtin.command:
-        cmd: "gpg --import {{ download_dir }}/VeraCrypt_PGP_public_key.asc"
-      changed_when: true
+        - name: Import VeraCrypt official GPG signing key locally
+          ansible.builtin.command:
+            cmd: "gpg --import {{ download_dir }}/VeraCrypt_PGP_public_key.asc"
+          changed_when: true
 
-    - name: Verify the cryptographic signature of the downloaded package
-      ansible.builtin.command:
-        cmd: "gpg --verify {{ download_dir }}/{{ sig_filename }} {{ download_dir }}/{{ deb_filename }}"
-      register: gpg_verify_result
-      changed_when: false
+        - name: Verify the cryptographic signature of the downloaded package
+          ansible.builtin.command:
+            cmd: "gpg --verify {{ download_dir }}/{{ sig_filename }} {{ download_dir }}/{{ deb_filename }}"
+          register: gpg_verify_result
+          changed_when: false
 
-    - name: Display GPG verification output
-      ansible.builtin.debug:
-        msg: "{{ gpg_verify_result.stderr }}"
+        - name: Display GPG verification output
+          ansible.builtin.debug:
+            msg: "{{ gpg_verify_result.stderr }}"
 
-    - name: Fail playbook if signature verification failed
-      ansible.builtin.fail:
-        msg: "GPG signature verification failed! Aborting installation for security."
-      when: "'Good signature' not in gpg_verify_result.stderr"
+        - name: Fail block if signature verification failed
+          ansible.builtin.fail:
+            msg: "GPG signature verification failed! Aborting VeraCrypt installation."
+          when: "'Good signature' not in gpg_verify_result.stderr"
 
-    - name: Install VeraCrypt local .deb package via APT
-      ansible.builtin.apt:
-        deb: "{{ download_dir }}/{{ deb_filename }}"
-        state: present
-        update_cache: yes
+        - name: Install VeraCrypt local .deb package via APT
+          ansible.builtin.apt:
+            deb: "{{ download_dir }}/{{ deb_filename }}"
+            state: present
+            update_cache: yes
+
+      rescue:
+        - name: Note VeraCrypt failure and continue playbook
+          ansible.builtin.debug:
+            msg: "VeraCrypt step failed; continuing remaining playbook tasks."
 
     - name: Clean up temporary download directory
       ansible.builtin.file:
         path: "{{ download_dir }}"
         state: absent
+      ignore_errors: true
+
+    # Add any remaining tasks that should run regardless of VeraCrypt's result below
