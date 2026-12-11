@@ -562,12 +562,13 @@
       package: name=vlc state=present
       register: res_vlc
       ignore_errors: true
-    
-    - name: Install libdvd-pkg
-      become: true
-      package: name=libdvd-pkg state=present
-      register: res_libdvd_pkg
-      ignore_errors: true
+ 
+##       
+##    - name: Install libdvd-pkg
+##      become: true
+##      package: name=libdvd-pkg state=present
+##      register: res_libdvd_pkg
+##      ignore_errors: true
     
 ##      sudo dpkg-reconfigure libdvd-pkg
 ##

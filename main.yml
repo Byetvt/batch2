@@ -85,6 +85,9 @@
 # [Moved to no-git.yml]
 # - import_playbook: "../no-git-ansible-local-only/nogit_generate_bookmarks.yml"
 
+# turn off screen saver and display save power
+- import_playbook: disable_screensaver_display_power.yml
+
 # Play 10: All changes beyond 09-09-2026
 # Standard Always-Run Import
 - import_playbook: round2.yml

@@ -1,0 +1,63 @@
+---
+- name: Disable screensaver, screen lock, and display power save on Linux Mint 22
+  hosts: localhost
+  connection: local
+  become: true
+  vars:
+    gsettings_env:
+      XDG_RUNTIME_DIR: "/run/user/{{ target_uid.stdout }}"
+      DBUS_SESSION_BUS_ADDRESS: "unix:path=/run/user/{{ target_uid.stdout }}/bus"
+
+  tasks:
+    - name: Detect active desktop session on seat0
+      ansible.builtin.shell: |
+        set -o pipefail
+        session_id=$(loginctl show-seat seat0 -p ActiveSession --value)
+        if [ -z "$session_id" ]; then
+          session_id=$(loginctl list-sessions --no-legend | awk '$3 != "" {print $1; exit}')
+        fi
+        loginctl show-session "$session_id" -p Name --value
+      args:
+        executable: /bin/bash
+      register: detected_user
+      changed_when: false
+
+    - name: Set target_user fact
+      ansible.builtin.set_fact:
+        target_user: "{{ detected_user.stdout | trim }}"
+
+    - name: Fail if no active desktop user was found
+      ansible.builtin.fail:
+        msg: "No active logged-in desktop user found on the target machine."
+      when: target_user | length == 0
+
+    - name: Get UID of active desktop user
+      ansible.builtin.command: "id -u {{ target_user }}"
+      register: target_uid
+      changed_when: false
+
+    - name: Disable screensaver and screen lock settings
+      ansible.builtin.command:
+        cmd: "gsettings set {{ item.schema }} {{ item.key }} {{ item.value }}"
+      become_user: "{{ target_user }}"
+      environment: "{{ gsettings_env }}"
+      loop:
+        - { schema: "org.cinnamon.desktop.screensaver", key: "idle-activation-enabled", value: "false" }
+        - { schema: "org.cinnamon.desktop.screensaver", key: "lock-enabled", value: "false" }
+        - { schema: "org.cinnamon.desktop.session", key: "idle-delay", value: "0" }
+      changed_when: true
+
+    - name: Disable display dimming and display power-off timeouts
+      ansible.builtin.command:
+        cmd: "gsettings set {{ item.schema }} {{ item.key }} {{ item.value }}"
+      become_user: "{{ target_user }}"
+      environment: "{{ gsettings_env }}"
+      loop:
+        - { schema: "org.cinnamon.settings-daemon.plugins.power", key: "idle-dim-ac", value: "false" }
+        - { schema: "org.cinnamon.settings-daemon.plugins.power", key: "idle-dim-battery", value: "false" }
+        - { schema: "org.cinnamon.settings-daemon.plugins.power", key: "sleep-display-ac", value: "0" }
+        - { schema: "org.cinnamon.settings-daemon.plugins.power", key: "sleep-display-battery", value: "0" }
+        - { schema: "org.cinnamon.settings-daemon.plugins.power", key: "sleep-inactive-ac-timeout", value: "0" }
+        - { schema: "org.cinnamon.settings-daemon.plugins.power", key: "sleep-inactive-battery-timeout", value: "0" }
+      changed_when: true
+

@@ -271,7 +271,14 @@
 
 ###
 
-
+    - name: Disable USB autosuspend in GRUB
+      ansible.builtin.lineinfile:
+        path: /etc/default/grub
+        regexp: '^GRUB_CMDLINE_LINUX_DEFAULT="(?!.*usbcore\.autosuspend=-1)(.*)"$'
+        line: 'GRUB_CMDLINE_LINUX_DEFAULT="\1 usbcore.autosuspend=-1"'
+        backrefs: true
+      become: true
+      notify: Update GRUB
 
 
 
@@ -286,5 +293,9 @@
       loop_control:
         label: "{{ item.n }}"
 
+  handlers:
+    - name: Update GRUB
+      ansible.builtin.command: update-grub
+      become: true
  
 
