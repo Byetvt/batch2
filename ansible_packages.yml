@@ -577,7 +577,11 @@
 ##      command: dpkg-reconfigure libdvd-pkg
 ##      register: res_dpkg_reconfigure_libdvd_pkg
 ##      ignore_errors: true
-##    
+##   
+####sudo apt remove --purge libdvd-pkg
+####sudo apt autoremove
+
+
     - name: Install handbrake
       become: true
       package: name=handbrake state=present
